@@ -89,6 +89,15 @@ ul,ol{list-style:none;margin:0;padding:0}
 .rvt small{color:var(--ink-faint);font-size:11.5px}
 .rvgl{margin:14px 0 6px;color:var(--ink-dim);font:600 11.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
 .rvtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,60px));gap:5px}
+.gen button[data-v="m"][aria-pressed="true"]{background:#2f6fd6;color:#fff}
+.gen button[data-v="f"][aria-pressed="true"]{background:#d6408f;color:#fff}
+.gen button[data-v]:not([aria-pressed="true"]):hover{color:var(--ink)}
+.gen button[data-act="autouse"]{font-weight:600;padding:6px 12px}
+.gen button[data-act="autouse"][aria-pressed="true"]{background:#1f9d55;color:#fff}
+.gen button[data-act="autouse"][aria-pressed="false"]{background:rgba(214,64,64,.16);color:#e04848}
+.forged-sum{list-style:none;margin:6px 0 0}
+.forged-sum button{font:600 12px var(--font-mono);color:#22a95e;padding:7px 10px;border:1px dashed #1f9d55;background:rgba(31,157,85,.10);border-radius:5px;cursor:pointer;width:100%;text-align:left}
+.forged-sum button:hover{background:rgba(31,157,85,.2)}
 .genrow{display:flex;align-items:center;gap:10px;margin:-4px 0 12px;font:500 11.5px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim)}
 .gen{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .gen button{font:500 11.5px var(--font-mono);letter-spacing:.04em;text-transform:none;padding:5px 10px;color:var(--ink-dim);background:transparent;cursor:pointer}
@@ -596,7 +605,7 @@ const load=()=>{try{
   const o=JSON.parse(localStorage.getItem('dusk-tracker-v2'));
   if(o&&o.equipped&&o.inv&&o.furn)return {furn:o.furn,group:o.group,inv:o.inv,watch:o.watch||[],cur:0,sets:[{name:'Principal',equipped:o.equipped},{name:'Secundário',equipped:{}}]};
 }catch(e){}return null};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({furn:S.furn,group:S.group,sets:S.sets,cur:S.cur,inv:S.inv,watch:S.watch,wq:S.wq,sum:!!S.sum,dkAll:!!S.dkAll,gender:S.gender==='m'?'m':'f',rvOpen:S.rvOpen!==false,rvCh:S.rvCh,rvTier:S.rvTier}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({furn:S.furn,group:S.group,sets:S.sets,cur:S.cur,inv:S.inv,watch:S.watch,wq:S.wq,sum:!!S.sum,dkAll:!!S.dkAll,gender:S.gender==='m'?'m':'f',autoUse:S.autoUse!==false,showForged:!!S.showForged,rvOpen:S.rvOpen!==false,rvCh:S.rvCh,rvTier:S.rvTier}))}catch(e){}};
 const S=Object.assign({sel:null,confirm:false,confirmDel:-1,open:{},watch:[],wq:{}},load()||sample());
 if(!S.wq||typeof S.wq!=='object')S.wq={};
 if(!GROUPS[S.furn]){S.furn='arma';S.group='Espadas'}
@@ -940,8 +949,10 @@ function mrow(n){
     +'<span class="need" title="Necessário">/ '+(need||'—')+'</span>'+(S.watch.indexOf(n)>=0?'<button class="x" data-act="unwatch" data-m="'+MIDX[n]+'" aria-label="Parar de acompanhar '+esc(n)+'" title="Parar de acompanhar">×</button>':'')+'</div></li>'};
 }
 function pieceRows(si,pcs,compact){
-  return ORDER.map(sl=>{
+  let hid=0;
+  const rows=ORDER.map(sl=>{
     const p=pcs[sl],nm=SLOT_BY[sl].name;
+    if(p&&p.crafted&&!S.showForged){hid++;return ''}
     if(!p)return '<li class="piece ghost"><div class="phead"><span class="pic">'+svg(G[sl==='weapon'?'sword':sl])+'</span><div class="pmain"><div class="mtop"><b>'+nm+'</b><em>Vazio</em></div>'+(compact?'':'<div class="mnote">Escolha na Forja uma peça para este slot.</div>')+'</div><div></div></div></li>';
     const it=p.item,ok=si+':'+sl,open=S.open[ok]!==false;
     const stepsHTML=open?'<ol class="steps">'+p.steps.map(st=>{
@@ -956,6 +967,8 @@ function pieceRows(si,pcs,compact){
       +'<div class="pmain"><div class="mtop"><b class="'+tcls(it)+'">'+esc(it.n)+'</b><span class="mnote">NV '+it.l+'</span><em>'+p.stat.t+'</em></div><div class="mnote">'+nm+' · '+p.steps.length+(p.steps.length===1?' etapa':' etapas')+(p.pend?' · '+p.pend+' a forjar':'')+'</div></div>'
       +'<div class="pact">'+(p.steps.length>1?'<button class="xbtn" data-act="open" data-set="'+si+'" data-slot="'+sl+'" aria-label="'+(open?'Recolher':'Expandir')+' etapas" aria-expanded="'+open+'">'+(open?'−':'+')+'</button>':'')+'<button class="x" data-act="remove" data-set="'+si+'" data-slot="'+sl+'" aria-label="Remover '+esc(it.n)+'">×</button></div></div>'+stepsHTML+'</li>';
   }).join('');
+  const fg=Object.keys(pcs).filter(k=>pcs[k].crafted).length;
+  return rows+(fg?'<li class="forged-sum"><button data-act="showforged" aria-pressed="'+!!S.showForged+'">'+(S.showForged?'▾ Ocultar ':'▸ Mostrar ')+fg+(fg===1?' peça forjada':' peças forjadas')+'</button></li>':'');
 }
 function trackerHTML(){
   const pc=C.pieces,placed=C.cnt.placed;
@@ -1014,8 +1027,8 @@ function trackerHTML(){
   +dusksHTML(placed)
   +'<h2 class="sh sub"><span>Essência do Crepúsculo</span><small>gasta em toda forja de Dusk e por chefes em modo Alto</small></h2><ul>'+ess+'</ul>'
   +sel+secHTML
-  +'<h2 class="sh sub"><span>Peças no personagem · '+(multiSets?'todos os sets':esc(S.sets[S.cur].name))+'</span>'+(S.sum?'<small>os totais acima somam todos os sets</small>':'')+'</h2>'+(multiSets?setCols:'<ul class="pgrid">'+prows+'</ul>')
-  +'<p class="note">Cada peça avançada exige a Alma da peça anterior, então a lista mostra a cadeia completa na ordem de forja. Marque "Alma pronta" nas etapas que você já tem. O estoque é o que você digita; marcar uma etapa não desconta materiais. Os materiais são distribuídos pelas etapas na ordem da lista, da primeira à última peça.</p>';
+  +'<h2 class="sh sub"><span>Peças no personagem · '+(multiSets?'todos os sets':esc(S.sets[S.cur].name))+'</span>'+(S.sum?'<small>os totais acima somam todos os sets</small>':'')+'</h2><div class="genrow"><span>Ao marcar como forjada</span><span class="gen" role="group" aria-label="Descontar materiais do inventário"><button data-act="autouse" aria-pressed="'+(S.autoUse!==false)+'" title="Retira do inventário os materiais usados na peça">'+(S.autoUse!==false?'✓ Descontar do inventário · Sim':'✕ Descontar do inventário · Não')+'</button></span></div>'+(multiSets?setCols:'<ul class="pgrid">'+prows+'</ul>')
+  +'<p class="note">Cada peça avançada exige a Alma da peça anterior, então a lista mostra a cadeia completa na ordem de forja. Marque "Alma pronta" nas etapas que você já tem. O estoque é o que você digita. Ao marcar uma etapa como pronta ou forjada, os materiais usados saem do inventário (dá para desativar em "Descontar do inventário" ou desfazer). Peças já forjadas ficam recolhidas na lista. Os materiais são distribuídos pelas etapas na ordem da lista, da primeira à última peça.</p>';
 }
 
 /* ---------- Render ---------- */
@@ -1112,7 +1125,29 @@ document.addEventListener('click',e=>{
       break}
     case 'dkall':S.dkAll=!S.dkAll;save();break;
     case 'istep':{const n=mname(el);S.inv[n]=Math.max(0,(S.inv[n]||0)+d);save();break}
-    case 'done':{const x=(el.dataset.set!=null?S.sets[Number(el.dataset.set)].equipped:S.equipped)[el.dataset.slot];if(x){x.done=x.done||{};const k=el.dataset.key;if(x.done[k])delete x.done[k];else x.done[k]=true;save()}break}
+    case 'done':{
+      const x=(el.dataset.set!=null?S.sets[Number(el.dataset.set)].equipped:S.equipped)[el.dataset.slot];
+      if(x){
+        x.done=x.done||{};const k=el.dataset.key,prev=x.done[k];
+        if(prev){
+          delete x.done[k];
+          if(typeof prev==='object')Object.keys(prev).forEach(n=>{S.inv[n]=(S.inv[n]||0)+prev[n]});
+        }else{
+          const steps=[];build(x.id,x.id,0,x.done,steps);
+          const st=steps.find(s=>s.key===k),used={};
+          if(st&&S.autoUse!==false)reqsOf(st.item).forEach(r=>{const t=Math.min(S.inv[r.n]||0,r.q);if(t>0){used[r.n]=t;S.inv[r.n]-=t}});
+          x.done[k]=Object.keys(used).length?used:true;
+          if(Object.keys(used).length){
+            const nm=st.item.n,tot=Object.keys(used).reduce((s,n)=>s+used[n],0);
+            showUndo(nm+' marcada como '+(st.root?'forjada':'alma pronta')+' · '+tot+' materiais descontados do inventário',()=>{
+              delete x.done[k];Object.keys(used).forEach(n=>{S.inv[n]=(S.inv[n]||0)+used[n]})});
+          }
+        }
+        save();
+      }
+      break}
+    case 'autouse':S.autoUse=S.autoUse===false;save();break;
+    case 'showforged':S.showForged=!S.showForged;save();break;
     case 'remove':delete (el.dataset.set!=null?S.sets[Number(el.dataset.set)].equipped:S.equipped)[el.dataset.slot];save();break;
     case 'open':{const k=el.dataset.set+':'+el.dataset.slot;S.open[k]=!(S.open[k]!==false);break}
     case 'set':{
